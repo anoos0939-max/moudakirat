@@ -1,0 +1,195 @@
+name: Build APK 4.4.4
+on: [push, workflow_dispatch]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '11'
+
+      - name: Prepare Project
+        run: |
+          mkdir -p app/src/main/java/com/moudakirati/app
+          mkdir -p app/src/main/assets
+          if [ -f index.html ]; then cp index.html app/src/main/assets/index.html; fi
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+
+          cat << 'EOF' > settings.gradle
+          include ':app'
+          EOF
+
+          cat << 'EOF' > gradle.properties
+          android.useAndroidX=false
+          org.gradle.jvmargs=-Xmx1536m
+          EOF
+
+          cat << 'EOF' > build.gradle
+          buildscript {
+              repositories { google(); mavenCentral() }
+              dependencies { classpath 'com.android.tools.build:gradle:7.4.2' }
+          }
+          allprojects {
+              repositories { google(); mavenCentral() }
+          }
+          EOF
+
+          cat << 'EOF' > app/build.gradle
+          apply plugin: 'com.android.application'
+          android {
+              namespace 'com.moudakirati.app'
+              compileSdkVersion 33
+              defaultConfig {
+                  applicationId "com.moudakirati.app"
+                  minSdkVersion 19
+                  targetSdkVersion 19
+                  versionCode 1
+                  versionName "1.0"
+              }
+              buildTypes {
+                  release { minifyEnabled false }
+              }
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/AndroidManifest.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <application
+                  android:allowBackup="true"
+                  android:hardwareAccelerated="true"
+                  android:label="مذكراتي"
+                  android:theme="@android:style/Theme.Black.NoTitleBar">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:screenOrientation="portrait"
+                      android:windowSoftInputMode="adjustResize"
+                      android:configChanges="orientation|keyboardHidden|screenSize|keyboard">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/moudakirati/app/MainActivity.java
+          package com.moudakirati.app;
+
+          import android.annotation.SuppressLint;
+          import android.app.Activity;
+          import android.content.ClipData;
+          import android.content.ClipboardManager;
+          import android.content.Context;
+          import android.os.Bundle;
+          import android.view.KeyEvent;
+          import android.view.WindowManager;
+          import android.webkit.JavascriptInterface;
+          import android.webkit.WebChromeClient;
+          import android.webkit.WebSettings;
+          import android.webkit.WebView;
+          import android.webkit.WebViewClient;
+          import android.widget.Toast;
+          import java.io.File;
+          import java.io.FileOutputStream;
+          import java.io.OutputStreamWriter;
+
+          public class MainActivity extends Activity {
+              private WebView webView;
+
+              @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
+              @Override
+              protected void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+
+                  webView = new WebView(this);
+                  webView.setBackgroundColor(0xFF161413);
+                  setContentView(webView);
+
+                  WebSettings s = webView.getSettings();
+                  s.setJavaScriptEnabled(true);
+                  s.setDomStorageEnabled(true);
+                  s.setDatabaseEnabled(true);
+                  s.setAllowFileAccess(true);
+                  s.setLoadWithOverviewMode(true);
+                  s.setUseWideViewPort(true);
+                  s.setBuiltInZoomControls(false);
+                  s.setSupportZoom(false);
+                  s.setTextZoom(100);
+                  s.setDefaultTextEncodingName("UTF-8");
+
+                  webView.setWebViewClient(new WebViewClient() {
+                      @Override
+                      public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                          return true;
+                      }
+                  });
+                  webView.setWebChromeClient(new WebChromeClient());
+                  webView.addJavascriptInterface(new Bridge(), "AndroidBridge");
+                  webView.loadUrl("file:///android_asset/index.html");
+              }
+
+              private class Bridge {
+                  @JavascriptInterface
+                  public void saveText(final String text) {
+                      try {
+                          File dir = getExternalFilesDir(null);
+                          if (dir == null) dir = getFilesDir();
+                          final File f = new File(dir, "moudakirati.txt");
+                          FileOutputStream fos = new FileOutputStream(f);
+                          OutputStreamWriter w = new OutputStreamWriter(fos, "UTF-8");
+                          w.write(text);
+                          w.flush(); w.close(); fos.close();
+                          runOnUiThread(new Runnable() {
+                              public void run() {
+                                  Toast.makeText(MainActivity.this,
+                                          "Saved: " + f.getAbsolutePath(), Toast.LENGTH_LONG).show();
+                              }
+                          });
+                      } catch (final Exception e) { }
+                  }
+
+                  @JavascriptInterface
+                  public void copyText(final String text) {
+                      runOnUiThread(new Runnable() {
+                          public void run() {
+                              try {
+                                  ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                                  cm.setPrimaryClip(ClipData.newPlainText("moudakirati", text));
+                                  Toast.makeText(MainActivity.this, "Copied", Toast.LENGTH_SHORT).show();
+                              } catch (Exception e) { }
+                          }
+                      });
+                  }
+              }
+
+              @Override
+              public boolean onKeyDown(int keyCode, KeyEvent event) {
+                  if (keyCode == KeyEvent.KEYCODE_BACK) {
+                      if (webView != null && webView.canGoBack()) { webView.goBack(); return true; }
+                      finish(); return true;
+                  }
+                  return super.onKeyDown(keyCode, event);
+              }
+          }
+          EOF
+
+      - name: Build APK
+        run: |
+          wget -q https://services.gradle.org/distributions/gradle-7.6.4-bin.zip
+          unzip -q gradle-7.6.4-bin.zip
+          export PATH=$PWD/gradle-7.6.4/bin:$PATH
+          gradle assembleDebug --no-daemon
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
