@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>الآلة الكاتبة العربية - Studio</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: "Droid Arabic Naskh", "Droid Sans", "Tahoma", sans-serif;
+    background-color: #161413;
+    color: #e7e5e4; min-height: 100vh; margin: 0;
+    display: -webkit-flex; display: flex;
+    -webkit-align-items: center; align-items: center;
+    -webkit-justify-content: center; justify-content: center;
+    padding: 0; overflow-x: hidden;
+    -webkit-user-select: none; user-select: none;
+  }
+  .tablet-shell {
+    width: 100%; max-width: 780px;
+    height: 100vh; min-height: 0;
+    background-color: #161413; border: 0; border-radius: 0;
+    display: -webkit-flex; display: flex;
+    -webkit-flex-direction: column; flex-direction: column;
+    overflow: hidden; position: relative;
+  }
+  .paper-sheet {
+    background-color: #ece0c8;
+    border-radius: 90px 90px 0 0;
+    margin: 0 12px; min-height: 0;
+    box-shadow: 0 -8px 30px rgba(0,0,0,0.35), inset 0 2px 12px rgba(255,255,255,0.45);
+    position: relative;
+    -webkit-flex: 1; flex: 1;
+    display: -webkit-flex; display: flex;
+    -webkit-flex-direction: column; flex-direction: column;
+    overflow: hidden;
+  }
+  .paper-scroll {
+    position: relative;
+    -webkit-flex: 1; flex: 1;
+    min-height: 0;
+    overflow-y: auto; overflow-x: hidden;
+    padding: 48px 40px 4px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .paper-feed {
+    position: relative; min-height: 100%;
+    display: -webkit-flex; display: flex;
+    -webkit-flex-direction: column; flex-direction: column;
+    -webkit-justify-content: flex-end; justify-content: flex-end;
+  }
+  @media (max-width: 640px) {
+    .paper-sheet { margin: 0 6px; border-radius: 64px 64px 0 0; }
+    .paper-scroll { padding: 36px 22px 4px; }
+  }
+  .editor-shared-style {
+    font-family: "Droid Arabic Naskh", "Droid Sans", "Traditional Arabic", "Tahoma", serif;
+    font-size: 1.55rem; line-height: 1.95;
+    letter-spacing: 0.01em; color: #231f1b;
+    direction: rtl; text-align: right;
+    white-space: pre-wrap; word-wrap: break-word; overflow-wrap: break-word;
+    width: 100%; padding: 0; margin: 0; border: none;
+  }
+  .editor-shared-style.font-scheherazade {
+    font-family: "Droid Arabic Naskh", "Traditional Arabic", serif;
+    font-size: 1.85rem; line-height: 1.75;
+  }
+  .editor-shared-style.font-reem {
+    font-family: "Droid Sans", "Tahoma", sans-serif;
+    font-size: 1.42rem; font-weight: 700;
+  }
+  .editor-shared-style.font-cairo {
+    font-family: "Droid Sans", "Tahoma", sans-serif;
+    font-size: 1.42rem;
+  }
+  .editor-shared-style.font-aref {
+    font-family: "Droid Arabic Naskh", serif;
+    font-size: 1.78rem;
+  }
+  @media (max-width: 640px) {
+    .editor-shared-style { font-size: 1.32rem; line-height: 1.88; }
+    .editor-shared-style.font-scheherazade { font-size: 1.55rem; }
+    .editor-shared-style.font-reem { font-size: 1.2rem; }
+    .editor-shared-style.font-cairo { font-size: 1.2rem; }
+    .editor-shared-style.font-aref { font-size: 1.48rem; }
+  }
+  #editor {
+    background: transparent; outline: none; resize: none;
+    min-height: 0;
+    -webkit-flex: none; flex: none;
+    display: block; overflow: hidden;
+    color: transparent !important;
+    -webkit-text-fill-color: transparent !important;
+    caret-color: transparent;
+    position: relative; z-index: 5;
+    -webkit-user-select: text; user-select: text;
+    pointer-events: none; /* منع التركيز واللمس الافتراضي على 4.4.4 */
+  }
+  body.native-kb-on #editor {
+    pointer-events: auto;
+  }
+  #editor::-webkit-input-placeholder {
+    color: #8a8175 !important;
+    -webkit-text-fill-color: #8a8175 !important;
+    opacity: 1;
+  }
+  #editor::placeholder {
+    color: #8a8175 !important;
+    -webkit-text-fill-color: #8a8175 !important;
+    opacity: 1;
+  }
+  #mirror {
+    position: absolute; top: 0; left: 0;
+    visibility: visible; pointer-events: none; z-index: 1;
+    height: auto; overflow: visible;
+  }
+  #measure {
+    position: absolute; top: 0; left: 0;
+    visibility: hidden; pointer-events: none; z-index: 0;
+    height: auto; overflow: visible;
+  }
+  .rail-section {
+    position: relative; z-index: 30;
+    height: 60px;
+    -webkit-flex: none; flex: none;
+    background: transparent; padding: 0;
+    -webkit-user-select: none; user-select: none;
+  }
+  .metal-rail {
+    position: relative; top: 27px; width: 100%; height: 18px;
+    background: #3a3734;
+    box-shadow: 0 3px 8px rgba(0,0,0,0.45);
+  }
+  .carriage-wrapper {
+    position: absolute; top: -27px; left: 70%;
+    -webkit-transform: translateX(-50%);
+    transform: translateX(-50%);
+    z-index: 35;
+    display: -webkit-flex; display: flex;
+    -webkit-flex-direction: column; flex-direction: column;
+    -webkit-align-items: center; align-items: center;
+    pointer-events: none;
+  }
+  /* إرجاع مؤشر الطبع الميكانيكي I-beam على القضيب */
+  .i-beam-cursor {
+    position: absolute; bottom: 38px; z-index: 1;
+    display: -webkit-flex; display: flex;
+    -webkit-flex-direction: column; flex-direction: column;
+    -webkit-align-items: center; align-items: center;
+  }
+  .i-beam-top { width: 18px; height: 4px; background: #2a211a; }
+  .i-beam-stem { width: 3px; height: 16px; background: #b8b2a8; }
+  .carriage-pill {
+    width: 96px; height: 40px; margin-top: 16px; border-radius: 999px;
+    background: #e6ddd0; border: 0;
+    box-shadow: 0 7px 10px rgba(0,0,0,0.35);
+    display: -webkit-flex; display: flex;
+    -webkit-align-items: center; align-items: center;
+    -webkit-justify-content: flex-start; justify-content: flex-start;
+    padding-left: 18px; direction: ltr; position: relative;
+  }
+  .carriage-pill i { width: 7px; height: 7px; border-radius: 50%; display: block; margin-right: 9px; }
+  .carriage-pill i:nth-child(1) { background: #8fb04a; }
+  .carriage-pill i:nth-child(2) { background: #1d1714; }
+  .carriage-pill i:nth-child(3) { background: #9a6f66; }
+  .carriage-strike .i-beam-stem { height: 32px; }
+  body.night-mode .carriage-pill { background: #3f362f; }
+  body.night-mode .carriage-pill i:nth-child(1),
+  body.night-mode .carriage-pill i:nth-child(2) { background: #f0a04b; }
+  body.night-mode .carriage-pill i:nth-child(3) { background: #1d1714; }
+  #lamp {
+    position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+    z-index: 20; pointer-events: none; opacity: 0;
+  }
+  body.night-mode #lamp { opacity: 0.72; }
+  .bottom-toolbar {
+    background: #eee4d2;
+    border-top: 1px solid rgba(130,110,82,0.14);
+    border-bottom: 1px solid rgba(130,110,82,0.14);
+    padding: 6px 14px;
+    display: -webkit-flex; display: flex;
+    -webkit-align-items: center; align-items: center;
+    -webkit-justify-content: space-between; justify-content: space-between;
+    z-index: 30;
+  }
+  .bottom-toolbar > div {
+    display: -webkit-flex; display: flex;
+    -webkit-align-items: center; align-items: center;
+  }
+  .tool-btn {
+    color: #4f463a; padding: 6px 8px; border-radius: 10px; margin: 0 2px;
+    display: -webkit-inline-flex; display: inline-flex;
+    -webkit-align-items: center; align-items: center;
+    -webkit-justify-content: center; justify-content: center;
+    font-size: 0.78rem; cursor: pointer; background: transparent; border: none;
+    font-family: inherit;
+  }
+  .tool-btn.active { background: rgba(120,100,75,0.18); color: #231f1b; }
+  .tool-btn.confirming { background: rgba(220,38,38,0.18); color: #991b1b; }
+  .tool-btn.undo-btn { opacity: 0.4; }
+  .tool-btn.undo-btn.active { opacity: 1; }
+  .tool-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+  body.night-mode .bottom-toolbar { background: #2b2622; }
+  body.night-mode .tool-btn { color: #e7dcc8; }
+  .keyboard-area {
+    background: #e2d6c1;
+    padding: 10px 8px 12px; z-index: 30;
+    max-height: 260px; overflow: hidden;
+  }
+  .keyboard-area.hidden-kb { display: none; }
+  body.night-mode .keyboard-area { background: #211d1a; }
+  .kb-row {
+    display: -webkit-flex; display: flex;
+    -webkit-justify-content: center; justify-content: center;
+    margin-bottom: 6px;
+  }
+  .kb-row:last-child { margin-bottom: 0; }
+  .kb-key {
+    background: #fdfaf3; color: #2b251f;
+    border: none; border-radius: 9px; height: 40px; min-width: 0;
+    -webkit-flex: 1; flex: 1; max-width: 56px;
+    font-size: 1.02rem; font-weight: 500;
+    margin: 0 2px;
+    box-shadow: 0 2px 0 #cbbda6;
+    cursor: pointer;
+    display: -webkit-flex; display: flex;
+    -webkit-align-items: center; align-items: center;
+    -webkit-justify-content: center; justify-content: center;
+    -webkit-user-select: none; user-select: none;
+    font-family: inherit;
+  }
+  .kb-key:active { background: #efe6d5; }
+  .kb-key.kb-special {
+    background: #e8dfd0; font-size: 0.82rem; font-weight: 600;
+    -webkit-flex: 1.45; flex: 1.45; max-width: 88px;
+  }
+  .kb-key.kb-space {
+    -webkit-flex: 4.5; flex: 4.5; max-width: 280px;
+    font-size: 0.8rem; color: #6b5f4f;
+  }
+  .kb-key.kb-lang-toggle { font-weight: 700; font-size: 0.85rem; }
+  .kb-key.kb-lang-toggle.active-lang { background: #c9b896; color: #1c1917; }
+  body.night-mode .kb-key { background: #453e37; color: #f4ead5; box-shadow: 0 2px 0 #0e0c0b; }
+  @media (max-width: 480px) {
+    .kb-key { height: 36px; font-size: 0.92rem; border-radius: 7px; margin: 0 1px; }
+    .bottom-toolbar { padding: 4px 8px; }
+    .tool-btn { padding: 4px 6px; font-size: 0.72rem; }
+  }
+  .paper-caret {
+    position: absolute; width: 2px; background-color: #b4532a;
+    pointer-events: none; z-index: 26; border-radius: 2px;
+  }
+  .char-count { color: #78716c; font-size: 11px; margin-right: 8px; }
+  .save-indicator {
+    position: fixed; top: 8px; left: 50%; margin-left: -40px;
+    font-size: 10px; color: #a8a29e; opacity: 0; z-index: 40;
+  }
+  .save-indicator.show { opacity: 1; }
+  .clear-confirm-popup {
+    position: fixed; background: #231f1b; color: #f4ead5;
+    padding: 8px 14px; border-radius: 10px; font-size: 0.75rem; font-weight: 600;
+    z-index: 60; pointer-events: none; white-space: nowrap; display: none;
+  }
+  .clear-confirm-popup.show { display: block; }
+  header {
+    display: -webkit-flex; display: flex;
+    -webkit-justify-content: space-between; justify-content: space-between;
+    -webkit-align-items: center; align-items: center;
+    padding: 12px 20px; font-size: 12px;
+  }
+  header > div:first-child {
+    display: -webkit-flex; display: flex;
+    -webkit-align-items: center; align-items: center;
+  }
+  header > div:first-child span:first-child {
+    background: #ece0c8; color: #231f1b; font-weight: 700;
+    padding: 4px 10px; border-radius: 99px; margin-left: 8px;
+  }
+  header strong { color: #d6d3d1; }
+  @media (max-width: 640px) {
+    header > div:last-child > span:first-child { display: none; }
+    .bottom-toolbar .hidden { display: none; }
+  }
+  .toast {
+    position: fixed; bottom: 24px; left: 50%; margin-left: -90px; z-index: 50;
+    background: #ece0c8; color: #231f1b; font-size: 12px; font-weight: 700;
+    padding: 10px 20px; border-radius: 99px; white-space: nowrap;
+    display: none; pointer-events: none;
+  }
+  .toast.show { display: block; }
+</style>
+</head>
+<body>
+
+<div class="tablet-shell">
+  <header>
+    <div>
+      <span>A4 1/1</span>
+      <span style="color:#a8a29e;font-weight:500;">مذكراتي</span>
+    </div>
+    <div>
+      <span style="color:#78716c;font-size:11px;">
+        <strong id="wordCount">0</strong> كلمة
+        <span class="char-count">• <strong id="charCount">0</strong> حرف</span>
+      </span>
+      <span style="color:#a8a29e;font-weight:600;font-size:11px;">ستوديو • Studio</span>
+    </div>
+  </header>
+
+  <div id="paperSheet" class="paper-sheet">
+    <canvas id="lamp" aria-hidden="true"></canvas>
+
+    <div id="paperScroll" class="paper-scroll">
+      <div class="paper-feed">
+        <textarea
+          rows="1"
+          id="editor"
+          dir="rtl"
+          spellcheck="false"
+          autocomplete="off"
+          autocorrect="off"
+          autocapitalize="off"
+          class="editor-shared-style"
+          placeholder="ابدأ بكتابة مذكراتك هنا..."
+        ></textarea>
+        <div id="paperCaret" class="paper-caret"></div>
+        <div id="mirror" class="editor-shared-style" aria-hidden="true"></div>
+        <div id="measure" class="editor-shared-style" aria-hidden="true"></div>
+      </div>
+    </div>
+
+    <div id="railSection" class="rail-section">
+      <div class="metal-rail">
+        <div id="carriageWrapper" class="carriage-wrapper">
+          <div class="i-beam-cursor"><div class="i-beam-top"></div><div class="i-beam-stem"></div></div>
+          <div class="carriage-pill"><i></i><i></i><i></i></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="bottom-toolbar">
+      <div>
+        <button id="fontToggleBtn" class="tool-btn" title="الخط">ع</button>
+        <button id="lampToggleBtn" class="tool-btn" title="المصباح">☾</button>
+        <button id="soundToggleBtn" class="tool-btn active" title="الصوت">♪</button>
+        <button id="bellBtn" class="tool-btn" title="الجرس">🔔</button>
+      </div>
+      <div>
+        <button id="undoBtn" class="tool-btn undo-btn" title="تراجع" disabled>↶</button>
+        <button id="copyBtn" class="tool-btn" title="نسخ">نسخ</button>
+        <button id="downloadBtn" class="tool-btn" title="حفظ">حفظ</button>
+        <button id="clearBtn" class="tool-btn" title="مسح">مسح</button>
+        <button id="kbToggleBtn" class="tool-btn active" title="الكيبورد">⌨</button>
+        <button id="nativeKbBtn" class="tool-btn" title="كيبورد الجهاز">📱</button>
+      </div>
+    </div>
+
+    <div id="keyboardArea" class="keyboard-area" dir="rtl">
+      <div class="kb-row">
+        <button class="kb-key" data-key="ض">ض</button><button class="kb-key" data-key="ص">ص</button>
+        <button class="kb-key" data-key="ث">ث</button><button class="kb-key" data-key="ق">ق</button>
+        <button class="kb-key" data-key="ف">ف</button><button class="kb-key" data-key="غ">غ</button>
+        <button class="kb-key" data-key="ع">ع</button><button class="kb-key" data-key="ه">ه</button>
+        <button class="kb-key" data-key="خ">خ</button><button class="kb-key" data-key="ح">ح</button>
+        <button class="kb-key" data-key="ج">ج</button><button class="kb-key" data-key="د">د</button>
+      </div>
+      <div class="kb-row">
+        <button class="kb-key" data-key="ش">ش</button><button class="kb-key" data-key="س">س</button>
+        <button class="kb-key" data-key="ي">ي</button><button class="kb-key" data-key="ب">ب</button>
+        <button class="kb-key" data-key="ل">ل</button><button class="kb-key" data-key="ا">ا</button>
+        <button class="kb-key" data-key="ت">ت</button><button class="kb-key" data-key="ن">ن</button>
+        <button class="kb-key" data-key="م">م</button><button class="kb-key" data-key="ك">ك</button>
+        <button class="kb-key" data-key="ط">ط</button>
+      </div>
+      <div class="kb-row">
+        <button class="kb-key kb-special" data-action="enter">↵</button>
+        <button class="kb-key" data-key="ئ">ئ</button><button class="kb-key" data-key="ء">ء</button>
+        <button class="kb-key" data-key="ؤ">ؤ</button><button class="kb-key" data-key="ر">ر</button>
+        <button class="kb-key" data-key="لا">لا</button><button class="kb-key" data-key="ى">ى</button>
+        <button class="kb-key" data-key="ة">ة</button><button class="kb-key" data-key="و">و</button>
+        <button class="kb-key" data-key="ز">ز</button><button class="kb-key" data-key="ظ">ظ</button>
+        <button class="kb-key kb-special" data-action="backspace">⌫</button>
+      </div>
+      <div class="kb-row">
+        <button class="kb-key kb-special kb-lang-toggle" data-action="lang" id="langToggleBtn">EN</button>
+        <button class="kb-key kb-special" data-key="،">،</button>
+        <button class="kb-key kb-space" data-key=" ">مسافة</button>
+        <button class="kb-key kb-special" data-key="؟">؟</button>
+        <button class="kb-key kb-special" data-key="ـ">ـ</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="saveIndicator" class="save-indicator">✓ محفوظ</div>
+<div id="clearConfirmPopup" class="clear-confirm-popup">اضغط مرة أخرى للتأكيد (3)</div>
+<div id="toast" class="toast">تم النسخ بنجاح</div>
+
+<script>
+(function() {
+  var DEFAULT_TEXT = "عزيزتي مذكراتي،\nمع اقتراب نهاية العام، أجد نفسي أقدّر التفاصيل الصغيرة أكثر.";
+  var STORAGE_KEY = 'arabic_studio_typewriter_v2';
+
+  var editor = document.getElementById('editor');
+  var mirror = document.getElementById('mirror');
+  var measure = document.getElementById('measure');
+  var paperCaret = document.getElementById('paperCaret');
+  var paperSheet = document.getElementById('paperSheet');
+  var paperScroll = document.getElementById('paperScroll');
+  var railSection = document.getElementById('railSection');
+  var carriageWrapper = document.getElementById('carriageWrapper');
+  var wordCountEl = document.getElementById('wordCount');
+  var charCountEl = document.getElementById('charCount');
+  var fontToggleBtn = document.getElementById('fontToggleBtn');
+  var lampToggleBtn = document.getElementById('lampToggleBtn');
+  var soundToggleBtn = document.getElementById('soundToggleBtn');
+  var bellBtn = document.getElementById('bellBtn');
+  var copyBtn = document.getElementById('copyBtn');
+  var downloadBtn = document.getElementById('downloadBtn');
+  var clearBtn = document.getElementById('clearBtn');
+  var kbToggleBtn = document.getElementById('kbToggleBtn');
+  var nativeKbBtn = document.getElementById('nativeKbBtn');
+  var keyboardArea = document.getElementById('keyboardArea');
+  var toastEl = document.getElementById('toast');
+  var undoBtn = document.getElementById('undoBtn');
+  var langToggleBtn = document.getElementById('langToggleBtn');
+  var saveIndicator = document.getElementById('saveIndicator');
+  var clearConfirmPopup = document.getElementById('clearConfirmPopup');
+
+  var soundEnabled = true, nightMode = false, keyboardVisible = true, nativeKbOn = false;
+  var audioCtx = null, toastTimer = null, saveTimeout = null;
+  var undoStack = [], redoStack = [], currentLang = 'ar', currentFontIndex = 0;
+  var MAX_UNDO_STEPS = 50;
+  var FONTS = [
+    { name: 'Naskh', cls: '' },
+    { name: 'Scheherazade', cls: 'font-scheherazade' },
+    { name: 'Reem', cls: 'font-reem' },
+    { name: 'Cairo', cls: 'font-cairo' },
+    { name: 'Aref', cls: 'font-aref' }
+  ];
+  var clearConfirmState = false, clearConfirmTimer = null, clearCountdownInterval = null;
+  var lastValue = '', lastEdit = 0;
+  var lampX = null, lampY = 0;
+
+  function updateBodyClasses() {
+    var cls = '';
+    if (nightMode) cls += 'night-mode ';
+    if (nativeKbOn) cls += 'native-kb-on ';
+    document.body.className = cls.replace(/^\s+|\s+$/g, '');
+  }
+
+  function initAudio() {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!audioCtx && AC) {
+      try { audioCtx = new AC(); } catch (e) {}
+    }
+    if (audioCtx && audioCtx.state === 'suspended' && audioCtx.resume) {
+      try { audioCtx.resume(); } catch (e) {}
+    }
+  }
+
+  function playKeyClick() {
+    if (!soundEnabled) return;
+    initAudio();
+    if (!audioCtx) return;
+    try {
+      var now = audioCtx.currentTime;
+      var osc = audioCtx.createOscillator();
+      var g = audioCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(190, now);
+      g.gain.setValueAtTime(0.08, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
+      osc.connect(g); g.connect(audioCtx.destination);
+      osc.start(now); osc.stop(now + 0.035);
+    } catch (e) {}
+  }
+
+  function playBell() {
+    if (!soundEnabled) return;
+    initAudio();
+    if (!audioCtx) return;
+    try {
+      var now = audioCtx.currentTime;
+      var osc = audioCtx.createOscillator();
+      var g = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(1880, now);
+      g.gain.setValueAtTime(0.09, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+      osc.connect(g); g.connect(audioCtx.destination);
+      osc.start(now); osc.stop(now + 0.48);
+    } catch (e) {}
+  }
+
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.className = 'toast show';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function() { toastEl.className = 'toast'; }, 2000);
+  }
+
+  function updateWordCount() {
+    var text = editor.value || '';
+    var trimmed = text.replace(/^\s+|\s+$/g, '');
+    wordCountEl.textContent = trimmed ? trimmed.split(/\s+/).length : 0;
+    if (charCountEl) {
+      var noSpaces = text.replace(/\s/g, '').length;
+      charCountEl.textContent = noSpaces + '/' + text.length;
+    }
+  }
+
+  function autoResizeTextarea() {
+    var keep = paperScroll.scrollTop;
+    editor.style.height = 'auto';
+    editor.style.height = editor.scrollHeight + 'px';
+    paperScroll.scrollTop = keep;
+  }
+
+  function drawLamp() {
+    var lamp = document.getElementById('lamp');
+    if (!lamp || !lamp.getContext || !nightMode) return;
+    var ctx = lamp.getContext('2d');
+    var w = paperSheet.clientWidth || 320;
+    var h = paperSheet.clientHeight || 480;
+    lamp.width = Math.max(1, Math.floor(w / 4));
+    lamp.height = Math.max(1, Math.floor(h / 4));
+    ctx.clearRect(0, 0, lamp.width, lamp.height);
+    ctx.fillStyle = 'rgba(12, 9, 6, 0.58)';
+    ctx.fillRect(0, 0, lamp.width, lamp.height);
+    if (lampX != null) {
+      var cx = lampX / 4, cy = lampY / 4;
+      var grad = ctx.createRadialGradient(cx, cy, 4, cx, cy, Math.max(lamp.width, lamp.height) * 0.35);
+      grad.addColorStop(0, 'rgba(255, 212, 128, 0.85)');
+      grad.addColorStop(1, 'rgba(12, 9, 6, 0)');
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, Math.max(lamp.width, lamp.height) * 0.35, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalCompositeOperation = 'source-over';
+    }
+  }
+
+  function syncCarriageAndCaret(triggerStrike, follow) {
+    if (follow === undefined) follow = true;
+    autoResizeTextarea();
+
+    var pos = editor.selectionStart != null ? editor.selectionStart : editor.value.length;
+    var parent = editor.parentNode;
+    var parentRect = parent.getBoundingClientRect();
+    var style = window.getComputedStyle ? getComputedStyle(editor) : editor.currentStyle;
+    var value = editor.value;
+
+    mirror.className = editor.className;
+    mirror.style.width = editor.clientWidth + 'px';
+    mirror.style.left = editor.offsetLeft + 'px';
+    mirror.style.top = editor.offsetTop + 'px';
+    mirror.style.right = 'auto';
+    mirror.textContent = value + '\u200b';
+
+    measure.className = editor.className;
+    measure.style.width = editor.clientWidth + 'px';
+    measure.style.left = editor.offsetLeft + 'px';
+    measure.style.top = editor.offsetTop + 'px';
+    measure.style.right = 'auto';
+    measure.innerHTML = '';
+
+    measure.appendChild(document.createTextNode(value.slice(0, pos)));
+    var marker = document.createElement('span');
+    marker.textContent = '\u200b';
+    marker.style.cssText = 'display:inline-block;width:1px;height:1em;';
+    measure.appendChild(marker);
+    measure.appendChild(document.createTextNode(value.slice(pos) || '\u200b'));
+
+    var markerRect = marker.getBoundingClientRect();
+    var lineHeight = parseFloat(style.lineHeight);
+    if (!lineHeight || isNaN(lineHeight)) {
+      var fs = parseFloat(style.fontSize) || 22;
+      lineHeight = fs * 1.9;
+    }
+    var caretX = markerRect.left - parentRect.left;
+    var caretY = markerRect.top - parentRect.top;
+
+    paperCaret.style.left = caretX + 'px';
+    paperCaret.style.top = (caretY + 2) + 'px';
+    paperCaret.style.height = Math.max(20, lineHeight - 5) + 'px';
+
+    var railRect = railSection.getBoundingClientRect();
+    var cx = Math.max(40, Math.min(railRect.width - 40, markerRect.left - railRect.left));
+    carriageWrapper.style.left = cx + 'px';
+
+    var sheetRect = paperSheet.getBoundingClientRect();
+    lampX = railRect.left + cx - sheetRect.left;
+    lampY = railRect.top + 20 - sheetRect.top;
+    if (nightMode) drawLamp();
+
+    if (follow) {
+      var delta = markerRect.top + lineHeight - paperScroll.getBoundingClientRect().bottom + 4;
+      if (Math.abs(delta) > 2) paperScroll.scrollTop += delta;
+    }
+
+    if (triggerStrike) {
+      carriageWrapper.className = 'carriage-wrapper carriage-strike';
+      setTimeout(function() { carriageWrapper.className = 'carriage-wrapper'; }, 200);
+    }
+  }
+
+  function updateUndoButton() {
+    undoBtn.disabled = undoStack.length === 0;
+    undoBtn.className = 'tool-btn undo-btn' + (undoStack.length > 0 ? ' active' : '');
+  }
+
+  function commit() {
+    if (editor.value === lastValue) return;
+    if (new Date().getTime() - lastEdit > 600) {
+      undoStack.push(lastValue);
+      if (undoStack.length > MAX_UNDO_STEPS) undoStack.shift();
+    }
+    lastEdit = new Date().getTime();
+    lastValue = editor.value;
+    redoStack = [];
+    updateUndoButton();
+  }
+
+  function saveNotes() {
+    commit();
+    saveIndicator.textContent = '... جاري الحفظ';
+    saveIndicator.className = 'save-indicator show';
+    clearTimeout(saveTimeout);
+    saveTimeout = setTimeout(function() {
+      try {
+        localStorage.setItem(STORAGE_KEY, editor.value);
+        saveIndicator.textContent = '✓ محفوظ';
+        setTimeout(function() { saveIndicator.className = 'save-indicator'; }, 1500);
+      } catch (e) {
+        saveIndicator.textContent = '⚠ تعذّر الحفظ';
+      }
+    }, 500);
+  }
+
+  function insertAtCursor(textToInsert) {
+    var start = editor.selectionStart != null ? editor.selectionStart : editor.value.length;
+    var end = editor.selectionEnd != null ? editor.selectionEnd : editor.value.length;
+    var val = editor.value;
+    editor.value = val.slice(0, start) + textToInsert + val.slice(end);
+    try {
+      editor.selectionStart = editor.selectionEnd = start + textToInsert.length;
+    } catch (e) {}
+    if (nativeKbOn) { try { editor.focus(); } catch (e) {} }
+    updateWordCount();
+    syncCarriageAndCaret(true, true);
+    saveNotes();
+  }
+
+  function backspaceAtCursor() {
+    var start = editor.selectionStart != null ? editor.selectionStart : 0;
+    var end = editor.selectionEnd != null ? editor.selectionEnd : 0;
+    var val = editor.value;
+    if (start === end && start > 0) {
+      editor.value = val.slice(0, start - 1) + val.slice(end);
+      try { editor.selectionStart = editor.selectionEnd = start - 1; } catch (e) {}
+    } else if (start !== end) {
+      editor.value = val.slice(0, start) + val.slice(end);
+      try { editor.selectionStart = editor.selectionEnd = start; } catch (e) {}
+    }
+    if (nativeKbOn) { try { editor.focus(); } catch (e) {} }
+    updateWordCount();
+    syncCarriageAndCaret(true, true);
+    saveNotes();
+  }
+
+  undoBtn.onclick = function() {
+    if (!undoStack.length) return;
+    redoStack.push(editor.value);
+    editor.value = lastValue = undoStack.pop();
+    lastEdit = 0;
+    updateWordCount();
+    syncCarriageAndCaret(false, true);
+    saveNotes();
+    updateUndoButton();
+  };
+
+  keyboardArea.onclick = function(e) {
+    var target = e.target || e.srcElement;
+    while (target && target !== keyboardArea && !target.getAttribute('data-key') && !target.getAttribute('data-action')) {
+      target = target.parentNode;
+    }
+    if (!target || target === keyboardArea) return;
+    var action = target.getAttribute('data-action');
+    var key = target.getAttribute('data-key');
+    if (action === 'enter') { playBell(); insertAtCursor('\n'); }
+    else if (action === 'backspace') { playKeyClick(); backspaceAtCursor(); }
+    else if (action === 'lang') { toggleKeyboardLang(); }
+    else if (key !== null) { playKeyClick(); insertAtCursor(key); }
+  };
+
+  fontToggleBtn.onclick = function() {
+    currentFontIndex = (currentFontIndex + 1) % FONTS.length;
+    var cls = 'editor-shared-style' + (FONTS[currentFontIndex].cls ? ' ' + FONTS[currentFontIndex].cls : '');
+    editor.className = mirror.className = measure.className = cls;
+    showToast('الخط: ' + FONTS[currentFontIndex].name);
+    syncCarriageAndCaret(false, false);
+  };
+
+  lampToggleBtn.onclick = function() {
+    nightMode = !nightMode;
+    updateBodyClasses();
+    lampToggleBtn.className = 'tool-btn' + (nightMode ? ' active' : '');
+    drawLamp();
+  };
+
+  soundToggleBtn.onclick = function() {
+    soundEnabled = !soundEnabled;
+    soundToggleBtn.className = 'tool-btn' + (soundEnabled ? ' active' : '');
+    if (soundEnabled) playKeyClick();
+  };
+
+  bellBtn.onclick = function() { playBell(); };
+
+  kbToggleBtn.onclick = function() {
+    keyboardVisible = !keyboardVisible;
+    keyboardArea.className = 'keyboard-area' + (keyboardVisible ? '' : ' hidden-kb');
+    kbToggleBtn.className = 'tool-btn' + (keyboardVisible ? ' active' : '');
+  };
+
+  nativeKbBtn.onclick = function() {
+    nativeKbOn = !nativeKbOn;
+    nativeKbBtn.className = 'tool-btn' + (nativeKbOn ? ' active' : '');
+    updateBodyClasses();
+    if (nativeKbOn) {
+      try { editor.focus(); } catch (e) {}
+      showToast('كيبورد الجهاز مفعّل');
+    } else {
+      try { editor.blur(); } catch (e) {}
+      showToast('كيبورد الجهاز مكتوم');
+    }
+  };
+
+  copyBtn.onclick = function() {
+    if (!editor.value.replace(/\s/g, '')) { showToast('الصفحة فارغة'); return; }
+    if (window.AndroidBridge && window.AndroidBridge.copyText) {
+      try {
+        window.AndroidBridge.copyText(editor.value);
+        showToast('تم نسخ النص');
+        return;
+      } catch (e) { }
+    }
+    try {
+      editor.select();
+      var ok = document.execCommand('copy');
+      showToast(ok ? 'تم نسخ النص' : 'تعذّر النسخ');
+    } catch (e) { showToast('تعذّر النسخ'); }
+  };
+
+  downloadBtn.onclick = function() {
+    if (!editor.value.replace(/\s/g, '')) { showToast('الصفحة فارغة'); return; }
+    if (window.AndroidBridge && window.AndroidBridge.saveText) {
+      try {
+        window.AndroidBridge.saveText(editor.value);
+        showToast('تم الحفظ في الهاتف');
+        return;
+      } catch (e) { }
+    }
+    showToast('الحفظ غير مدعوم هنا');
+  };
+
+  function resetClearConfirm() {
+    clearConfirmState = false;
+    clearBtn.className = 'tool-btn';
+    clearConfirmPopup.className = 'clear-confirm-popup';
+    clearTimeout(clearConfirmTimer);
+    clearInterval(clearCountdownInterval);
+  }
+
+  clearBtn.onclick = function() {
+    if (!editor.value.replace(/\s/g, '')) { showToast('الصفحة فارغة'); return; }
+    if (!clearConfirmState) {
+      clearConfirmState = true;
+      clearBtn.className = 'tool-btn confirming';
+      var rect = clearBtn.getBoundingClientRect();
+      clearConfirmPopup.style.left = Math.max(12, rect.left - 40) + 'px';
+      clearConfirmPopup.style.top = Math.max(12, rect.top - 42) + 'px';
+      var cd = 3;
+      clearConfirmPopup.textContent = 'اضغط مرة أخرى للتأكيد (' + cd + ')';
+      clearConfirmPopup.className = 'clear-confirm-popup show';
+      clearCountdownInterval = setInterval(function() {
+        cd--;
+        if (cd > 0) clearConfirmPopup.textContent = 'اضغط مرة أخرى للتأكيد (' + cd + ')';
+      }, 1000);
+      clearConfirmTimer = setTimeout(resetClearConfirm, 3000);
+      return;
+    }
+    resetClearConfirm();
+    editor.value = '';
+    updateWordCount();
+    syncCarriageAndCaret(false, false);
+    saveNotes();
+    showToast('تم مسح الصفحة');
+  };
+
+  var enKeys = {
+    row1: ['q','w','e','r','t','y','u','i','o','p','[',']'],
+    row2: ['a','s','d','f','g','h','j','k','l',';','\''],
+    row3: ['z','x','c','v','b','n','m',',','.','/']
+  };
+  function toggleKeyboardLang() {
+    currentLang = currentLang === 'ar' ? 'en' : 'ar';
+    langToggleBtn.textContent = currentLang === 'ar' ? 'EN' : 'ع';
+    langToggleBtn.className = 'kb-key kb-special kb-lang-toggle' + (currentLang === 'en' ? ' active-lang' : '');
+    var rows = keyboardArea.getElementsByClassName('kb-row');
+    for (var r = 0; r < 3; r++) {
+      rows[r].dir = currentLang === 'en' ? 'ltr' : 'rtl';
+      var keys = rows[r].getElementsByTagName('button');
+      var idx = 0;
+      for (var c = 0; c < keys.length; c++) {
+        var k = keys[c];
+        if (!k.getAttribute('data-key')) continue;
+        if (!k.getAttribute('data-ar')) k.setAttribute('data-ar', k.getAttribute('data-key'));
+        var v = currentLang === 'en' ? enKeys['row' + (r + 1)][idx] : k.getAttribute('data-ar');
+        if (v) { k.setAttribute('data-key', v); k.textContent = v; }
+        idx++;
+      }
+    }
+  }
+
+  editor.oninput = function() {
+    playKeyClick();
+    updateWordCount();
+    syncCarriageAndCaret(true, true);
+    saveNotes();
+  };
+
+  editor.onclick = function() { syncCarriageAndCaret(false, true); };
+  editor.onkeyup = function() { syncCarriageAndCaret(false, true); };
+  editor.onselect = function() { syncCarriageAndCaret(false, false); };
+  editor.onfocus = function() {
+    if (!nativeKbOn) {
+      try { editor.blur(); } catch (e) {}
+    }
+    syncCarriageAndCaret(false, false);
+  };
+  editor.onblur = function() { syncCarriageAndCaret(false, false); };
+
+  window.onload = function() {
+    try {
+      var saved = localStorage.getItem(STORAGE_KEY);
+      editor.value = saved !== null ? saved : DEFAULT_TEXT;
+    } catch (e) { editor.value = DEFAULT_TEXT; }
+    lastValue = editor.value;
+    updateWordCount();
+    syncCarriageAndCaret(false, false);
+  };
+})();
+</script>
+</body>
+</html>
